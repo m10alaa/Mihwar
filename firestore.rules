@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function uDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function staff() { return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && uDoc().active == true; }
+    function admin() { return staff() && uDoc().role == 'admin'; }
+    function owns() { return staff() && resource.data.byId == request.auth.uid; }
+    function mine() { return staff() && request.resource.data.byId == request.auth.uid; }
+    function myPatient(pid) { return staff() && get(/databases/$(database)/documents/patients/$(pid)).data.therapistId == request.auth.uid; }
+
+    match /users/{u} {
+      allow read: if request.auth != null && (request.auth.uid == u || staff());
+      allow create: if request.auth != null && request.auth.uid == u && request.resource.data.active == false && request.resource.data.role == 'therapist';
+      allow update, delete: if admin();
+    }
+    match /patients/{id} {
+      allow read, create: if staff();
+      allow update: if admin() || (staff() && request.resource.data.therapistId == resource.data.therapistId
+                      && (resource.data.therapistId == request.auth.uid || resource.data.createdBy == request.auth.uid));
+      allow delete: if admin();
+    }
+    match /sessions/{id}    { allow read: if staff(); allow create: if mine(); allow delete: if admin() || owns(); }
+    match /assessments/{id} { allow read: if staff(); allow create: if mine(); allow delete: if admin() || owns(); }
+    match /files/{id}       { allow read: if staff(); allow create: if mine(); allow delete: if admin() || owns(); }
+    match /fileData/{id}    { allow read: if staff(); allow create: if mine(); allow delete: if admin() || owns(); }
+    match /slots/{id} {
+      allow read: if staff();
+      allow create: if admin() || myPatient(request.resource.data.patientId);
+      allow delete: if admin() || myPatient(resource.data.patientId);
+    }
+    match /packages/{id} {
+      allow read: if staff();
+      allow create, delete: if admin();
+      allow update: if admin() || (staff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used']));
+    }
+    match /finance/{id} { allow read, write: if admin(); }
+    match /plans/{id}   { allow read, write: if admin(); }
+    // صفحة المريض: قراءة وثيقة واحدة فقط بمعرفة الرمز السري، ولا يمكن سرد الوثائق
+    match /public/{t} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if staff();
+    }
+  }
+}
