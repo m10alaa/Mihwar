@@ -262,6 +262,6 @@ document.addEventListener('visibilitychange',function(){});
  firebase.initializeApp(c);db=firebase.firestore();auth=firebase.auth();FV=firebase.firestore.FieldValue;
  auth.onAuthStateChanged(function(u){if(u)start(u);else{$('role').textContent='';$('out').style.display='none';loginView()}})
 })();
-</script>
+</script><script src="assessment-extra.js?v=2"></script>
 </body>
 </html>
